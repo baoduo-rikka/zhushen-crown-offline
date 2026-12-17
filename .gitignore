@@ -1,0 +1,55 @@
+# 构建产物 / 游戏本体 / 解密树 / 私钥：一律不入库
+*.apk
+*.apks
+*.xapk
+*.idsig
+*.keystore
+*.jks
+*.p12
+*.pem
+*.key
+decrypted/
+**/decrypted/
+*.luac
+*.dec
+base.apk
+
+# 打包中间产物与日志
+打包/stage/
+打包/work/
+打包/logs/
+打包/qa/
+打包/dev/
+打包/tmpcfg/
+打包/tools/
+打包/keystore/
+打包/offline.keystore
+打包/*.apk
+打包/shot*.png
+打包/qa_s1.png
+打包/build_last.txt
+打包/pack_last.txt
+打包/stage_manifest.json
+
+# 测试产物与临时目录
+测试/logs/
+测试/runlogs/
+测试/shots/
+测试/_sandbox/
+测试/_refcache/
+测试/tmp/
+*.log
+
+# Python 缓存
+__pycache__/
+*.py[cod]
+
+# 编辑器 / 系统 / 本地个人文件
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+.workbuddy/
+*.bak
+*.orig
+*.local

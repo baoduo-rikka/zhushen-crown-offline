@@ -1,0 +1,13 @@
+--- a/ChangeJobWnd.luac
++++ b/ChangeJobWnd.luac
+@@ -600,6 +600,10 @@
+ end
+ 
+ function ChangeJobWnd:onSucceed(creature)
++    -- [offline growth patch] 记录最近转职成功的角色，角色页(HeroWnd)据此自动聚焦并重绘
++    if creature then
++        _G.__offlineGrowthFocusActorUID = creature:getUID()
++    end
+     self.foldView_:foldAll()
+     self:onFoldAll()
+     self:updatePropertyView()

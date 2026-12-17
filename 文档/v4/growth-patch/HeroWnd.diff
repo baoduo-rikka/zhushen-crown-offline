@@ -1,0 +1,101 @@
+--- a/HeroWnd.luac
++++ b/HeroWnd.luac
+@@ -8,6 +8,8 @@
+     -- 按钮
+     self.teamButtonsView_:initData(self.gotoGroupID_)
+     self.gotoGroupID_ = nil
++    -- [offline growth patch] 消费最近一次转职成功记录并聚焦该角色
++    self:applyGrowthFocusActor()
+ end
+ 
+ function HeroWnd:hideUI()
+@@ -69,6 +71,7 @@
+     ACTION_EVENT_DISPATCHER:registerEvent(EventID.UPDATE_PHOTO_WITH_FASHION,self)
+     ACTION_EVENT_DISPATCHER:registerEvent(EventID.REFRESH_ACTOR_HIDECHANGEEQUIP,self)
+     ACTION_EVENT_DISPATCHER:registerEvent(EventID.UPDATE_ORNAMENT_SKILL_SLOTS,self)
++    ACTION_EVENT_DISPATCHER:registerEvent(EventID.CHANGE_JOP_SUCCEED,self) -- [offline growth patch]
+ end
+ 
+ function HeroWnd:removeTouchListener()
+@@ -81,6 +84,7 @@
+     ACTION_EVENT_DISPATCHER:unregisterEvent(EventID.UPDATE_PHOTO_WITH_FASHION,self)
+     ACTION_EVENT_DISPATCHER:unregisterEvent(EventID.REFRESH_ACTOR_HIDECHANGEEQUIP,self)
+     ACTION_EVENT_DISPATCHER:unregisterEvent(EventID.UPDATE_ORNAMENT_SKILL_SLOTS,self)
++    ACTION_EVENT_DISPATCHER:unregisterEvent(EventID.CHANGE_JOP_SUCCEED,self) -- [offline growth patch]
+ end
+ 
+ function HeroWnd:onEvent(ev, body, src)
+@@ -108,6 +112,11 @@
+     elseif ev == EventID.UPDATE_ORNAMENT_SKILL_SLOTS then
+         -- 更新技能槽位
+         self.teamActorSkillView_:updateSkills()
++    elseif ev == EventID.CHANGE_JOP_SUCCEED then
++        -- [offline growth patch] 转职成功：角色页若仍可见则立即聚焦/重绘新职业
++        if self.init_ and body and self:isVisible() then
++            self:applyGrowthFocusActor(body)
++        end
+     end
+ end
+ 
+@@ -303,4 +312,61 @@
+     end
+ end
+ 
+-return HeroWnd+-- ===== [offline growth patch] begin =====
++-- 转职成功后 ChangeJobWnd 写入 _G.__offlineGrowthFocusActorUID。
++-- 角色页仍在后台可见时走 CHANGE_JOP_SUCCEED 事件；下次进入角色页时由 showUI 消费。
++function HeroWnd:applyGrowthFocusActor(focusActor)
++    local actor = focusActor
++    if not actor then
++        local uid = _G.__offlineGrowthFocusActorUID
++        _G.__offlineGrowthFocusActorUID = nil
++        if not uid then
++            return
++        end
++        actor = GameApp.thingTable_:getThing(uid)
++        if not actor then
++            return
++        end
++    end
++    local uid = actor:getUID()
++    -- 先祖/高等级角色默认不在现役 6 人里；若“先祖队伍”页签已解锁则先切过去
++    local dataPart = GameApp.user_:getCom(ComponentID.DataPart)
++    local ancestorUnlocked = dataPart and dataPart:getValue(DataPropID.DATA_FUN_TEMP_U_D) > 0
++    if actor:isAncestor() and ancestorUnlocked and self.teamButtonsView_:getCurrentGroupID() ~= ActorGroupID.ANCIENT_TOWER_GROUP_ID then
++        self.teamButtonsView_:onClickCallback(ActorGroupID.ANCIENT_TOWER_GROUP_ID)
++    end
++    local list = self.teamGroupsView_:getData()
++    local inList = false
++    if list then
++        for _, v in ipairs(list) do
++            if v == uid then
++                inList = true
++                break
++            end
++        end
++    end
++    if actor == self.selectedActor_ then
++        -- 已选中时不会再次触发 onGroupItemClick，这里直接全量重绘（职业名/图标/小人/六维/技能/装备）
++        self.actorNameView_:setVisible(true)
++        self.actorNameView_:setCreature(actor)
++        self.teamActorInfoView_:setActor(actor, self.animType_)
++        self.teamActorEquipView_:setActor(actor)
++        self.teamActorSkillView_:setActor(actor)
++        self.teamActorPropView_:setActor(actor)
++        if inList then
++            self.teamGroupsView_:updateItemByData(uid)
++        end
++    elseif inList then
++        self.noActorTips_:setVisible(false)
++        self.teamGroupsView_:setSelectedByData(uid)
++    else
++        -- 目标不在当前展示的队伍：清掉旧头像高亮，直接展示其最新详情
++        self.teamGroupsView_:clearSelectedItem()
++        self.noActorTips_:setVisible(false)
++        self.selectedActor_ = nil
++        self:setSelectedActor(actor)
++    end
++end
++-- ===== [offline growth patch] end =====
++
++return HeroWnd
